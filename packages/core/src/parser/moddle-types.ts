@@ -10,9 +10,15 @@ export interface MdRef {
   id?: string;
 }
 
+/** An element of a namespace bpmn-moddle does not know: attributes sit on the object itself. */
+export interface MdGeneric extends MdRef {
+  $body?: string;
+  $children?: MdGeneric[];
+}
+
 /** Anything a tool put under `bpmn:extensionElements`, attributes included. */
 export interface MdExtensionElements {
-  values?: (MdRef & {
+  values?: (MdGeneric & {
     correlationKey?: string;
     /** `zeebe:taskDefinition`: the worker queue and the retry count. */
     type?: string;

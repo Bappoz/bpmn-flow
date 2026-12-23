@@ -15,6 +15,7 @@ import type {
   DataElement,
   DataMapping,
   EventDetail,
+  ExtensionElement,
   FlowNode,
   LoopCharacteristics,
   MessageFlow,
@@ -28,6 +29,7 @@ import type {
   MdElement,
   MdEventDefinition,
   MdExtensionElements,
+  MdGeneric,
   MdLane,
   MdLoopCharacteristics,
   MdResourceRole,
@@ -112,6 +114,27 @@ function readJob(el: MdElement): FlowNode['job'] {
   if (attrs['camunda:type'] !== 'external') return undefined;
   const topic = attrs['camunda:topic']?.trim();
   return topic ? { type: topic } : undefined;
+}
+
+/** bpmn-moddle bookkeeping: everything else on a generic element is an attribute. */
+const GENERIC_KEYS: ReadonlySet<string> = new Set(['$type', '$parent', '$children', '$body']);
+
+/** A generic bpmn-moddle element as plain, serializable data. */
+function readExtension(value: MdGeneric): ExtensionElement {
+  const attributes: Record<string, string> = {};
+  for (const [name, content] of Object.entries(value)) {
+    // `xmlns:*` declares a prefix; it says nothing about the activity.
+    if (GENERIC_KEYS.has(name) || name === 'xmlns' || name.startsWith('xmlns:')) continue;
+    if (typeof content === 'string') attributes[name] = content;
+  }
+  const extension: ExtensionElement = {
+    type: value.$type ?? '',
+    attributes,
+    children: (value.$children ?? []).map(readExtension),
+  };
+  const text = value.$body?.trim();
+  if (text) extension.text = text;
+  return extension;
 }
 
 /** Every `extensionElements` a catch event can hang a correlation key on. */
@@ -309,6 +332,8 @@ function readScope(elements: MdElement[]): ScopeAccumulator {
     if (candidates.length > 0) node.candidates = candidates;
     const job = readJob(el);
     if (job) node.job = job;
+    const extensions = (el.extensionElements?.values ?? []).map(readExtension);
+    if (extensions.length > 0) node.extensions = extensions;
     const message = el.messageRef?.name ?? el.messageRef?.id;
     if (message) node.messageRef = message;
     const correlationKey = readCorrelationKey(...correlationSources(el));
