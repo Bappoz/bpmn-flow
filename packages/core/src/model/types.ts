@@ -161,6 +161,23 @@ export interface FlowNode {
    * `camunda:type="external"`, so a diagram authored in either tool runs here.
    */
   job?: { type: string; retries?: number };
+
+  /**
+   * What other tools wrote under `bpmn:extensionElements`, untouched and in
+   * document order. The engine never reads it: it is here so a host can hang
+   * its own vocabulary on an activity without parsing the XML a second time.
+   */
+  extensions?: ExtensionElement[];
+}
+
+/** One element of a foreign namespace, with its prefix as written. */
+export interface ExtensionElement {
+  /** Qualified name, e.g. `zeebe:taskDefinition`. */
+  type: string;
+  attributes: Record<string, string>;
+  /** Text content, trimmed. Absent when the element has none. */
+  text?: string;
+  children: ExtensionElement[];
 }
 
 /**
